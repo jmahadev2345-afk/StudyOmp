@@ -1,0 +1,6 @@
+{
+  "name": "Studyomp",
+  "description": "AI-powered all-in-one education platform for Class 6-12 featuring smart bilingual search, complete subject libraries, adaptive practice zones, and an interactive mathematics practice engine.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

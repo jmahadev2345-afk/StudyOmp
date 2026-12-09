@@ -1,0 +1,166 @@
+{
+  "entities": {
+    "UserStudyProfile": {
+      "title": "User Study Profile",
+      "description": "Stores learner class, board, study goals, daily progress, theme preference, and customizable dashboard layout.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the learner" },
+        "displayName": { "type": "string", "description": "Learner display name" },
+        "selectedClass": { "type": "integer", "description": "Class level from 6 to 12" },
+        "selectedBoard": { "type": "string", "description": "Education board (NCERT, CBSE, Bihar Board, or custom)" },
+        "dailyGoalMinutes": { "type": "integer", "description": "Target study minutes per day" },
+        "dailyGoalQuestions": { "type": "integer", "description": "Target practice questions per day" },
+        "minutesStudiedToday": { "type": "integer", "description": "Minutes studied today" },
+        "questionsSolvedToday": { "type": "integer", "description": "Questions solved today" },
+        "streakDays": { "type": "integer", "description": "Consecutive study days" },
+        "preferredLanguage": { "type": "string", "enum": ["EN", "HI", "BILINGUAL"] },
+        "darkThemePreferred": { "type": "boolean" },
+        "dashboardSections": { "type": "array", "description": "Ordered active dashboard widget keys" },
+        "lastStudiedSubjectId": { "type": "string", "description": "Optional last opened subject ID" },
+        "lastStudiedChapterTitle": { "type": "string", "description": "Optional last opened chapter title" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "selectedClass",
+        "selectedBoard",
+        "dailyGoalMinutes",
+        "dailyGoalQuestions",
+        "minutesStudiedToday",
+        "questionsSolvedToday",
+        "streakDays",
+        "preferredLanguage",
+        "darkThemePreferred",
+        "dashboardSections",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomStudyMaterial": {
+      "title": "Custom Study Material",
+      "description": "User or admin created syllabus chapter, note, formula, definition, vocabulary, homework, or verified source reference.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "board": { "type": "string" },
+        "classLevel": { "type": "integer" },
+        "subjectName": { "type": "string" },
+        "chapterTitle": { "type": "string" },
+        "topicTitle": { "type": "string" },
+        "materialType": { "type": "string", "enum": ["NOTE", "FORMULA", "DEFINITION", "HOMEWORK", "VOCABULARY", "PDF_REF", "SYLLABUS_CHAPTER"] },
+        "title": { "type": "string" },
+        "hindiTitle": { "type": "string" },
+        "content": { "type": "string" },
+        "sourceLabel": { "type": "string" },
+        "bookmarked": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "board",
+        "classLevel",
+        "subjectName",
+        "chapterTitle",
+        "topicTitle",
+        "materialType",
+        "title",
+        "hindiTitle",
+        "content",
+        "sourceLabel",
+        "bookmarked",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PracticeReport": {
+      "title": "Practice Report",
+      "description": "Completed practice test or math engine drill report.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "chapterTitle": { "type": "string" },
+        "mode": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["Easy", "Medium", "Hard", "Advanced"] },
+        "questionType": { "type": "string" },
+        "totalQuestions": { "type": "integer" },
+        "correctCount": { "type": "integer" },
+        "accuracyPercent": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "weakTopics": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "subjectName",
+        "chapterTitle",
+        "mode",
+        "difficulty",
+        "questionType",
+        "totalQuestions",
+        "correctCount",
+        "accuracyPercent",
+        "durationSeconds",
+        "weakTopics",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SearchHistoryEntry": {
+      "title": "Search History Entry",
+      "description": "Recent bilingual search query recorded by the learner.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "query": { "type": "string" },
+        "category": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "query", "category", "createdAt", "updatedAt"]
+    },
+    "AiSavedResource": {
+      "title": "AI Saved Resource",
+      "description": "AI-generated explanation, math derivation, or study summary saved by the learner.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "promptText": { "type": "string" },
+        "responseText": { "type": "string" },
+        "language": { "type": "string", "enum": ["EN", "HI", "BILINGUAL"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "subjectName", "promptText", "responseText", "language", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserStudyProfile" },
+      "description": "Per-user study profile, class/board settings, daily goals, and dashboard preferences"
+    },
+    "/users/{userId}/custom_materials/{materialId}": {
+      "schema": { "$ref": "#/entities/CustomStudyMaterial" },
+      "description": "User/admin authored editable syllabus chapters, notes, formulas, vocabulary, and verified materials"
+    },
+    "/users/{userId}/practice_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/PracticeReport" },
+      "description": "Completed practice zone and math engine reports"
+    },
+    "/users/{userId}/search_history/{historyId}": {
+      "schema": { "$ref": "#/entities/SearchHistoryEntry" },
+      "description": "Global smart search history entries"
+    },
+    "/users/{userId}/ai_notes/{noteId}": {
+      "schema": { "$ref": "#/entities/AiSavedResource" },
+      "description": "Saved AI tutor and math solver outputs"
+    }
+  }
+}

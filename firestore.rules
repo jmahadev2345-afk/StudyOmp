@@ -1,0 +1,254 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidStringList(listVal, maxLen) {
+      return listVal is list && listVal.size() <= maxLen &&
+        (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 120));
+    }
+
+    function isValidUserStudyProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.selectedClass is int && data.selectedClass >= 6 && data.selectedClass <= 12 &&
+        data.selectedBoard is string && data.selectedBoard.size() >= 1 && data.selectedBoard.size() <= 40 &&
+        data.dailyGoalMinutes is int && data.dailyGoalMinutes >= 5 && data.dailyGoalMinutes <= 360 &&
+        data.dailyGoalQuestions is int && data.dailyGoalQuestions >= 5 && data.dailyGoalQuestions <= 200 &&
+        data.minutesStudiedToday is int && data.minutesStudiedToday >= 0 && data.minutesStudiedToday <= 1440 &&
+        data.questionsSolvedToday is int && data.questionsSolvedToday >= 0 && data.questionsSolvedToday <= 1000 &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+        data.preferredLanguage in ['EN', 'HI', 'BILINGUAL'] &&
+        data.darkThemePreferred is bool &&
+        isValidStringList(data.dashboardSections, 10) &&
+        (!('lastStudiedSubjectId' in data) || (data.lastStudiedSubjectId is string && data.lastStudiedSubjectId.size() <= 80)) &&
+        (!('lastStudiedChapterTitle' in data) || (data.lastStudiedChapterTitle is string && data.lastStudiedChapterTitle.size() <= 120));
+    }
+
+    function isValidCustomMaterial(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.board is string && data.board.size() >= 1 && data.board.size() <= 50 &&
+        data.classLevel is int && data.classLevel >= 6 && data.classLevel <= 12 &&
+        data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 80 &&
+        data.chapterTitle is string && data.chapterTitle.size() >= 1 && data.chapterTitle.size() <= 120 &&
+        data.topicTitle is string && data.topicTitle.size() >= 1 && data.topicTitle.size() <= 120 &&
+        data.materialType in ['NOTE', 'FORMULA', 'DEFINITION', 'HOMEWORK', 'VOCABULARY', 'PDF_REF', 'SYLLABUS_CHAPTER'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.hindiTitle is string && data.hindiTitle.size() <= 160 &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 4000 &&
+        data.sourceLabel is string && data.sourceLabel.size() >= 1 && data.sourceLabel.size() <= 160 &&
+        data.bookmarked is bool;
+    }
+
+    function isValidPracticeReport(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 80 &&
+        data.chapterTitle is string && data.chapterTitle.size() >= 1 && data.chapterTitle.size() <= 120 &&
+        data.mode is string && data.mode.size() >= 1 && data.mode.size() <= 60 &&
+        data.difficulty in ['Easy', 'Medium', 'Hard', 'Advanced'] &&
+        data.questionType is string && data.questionType.size() >= 1 && data.questionType.size() <= 60 &&
+        data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 100 &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= data.totalQuestions &&
+        data.accuracyPercent is int && data.accuracyPercent >= 0 && data.accuracyPercent <= 100 &&
+        data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+        isValidStringList(data.weakTopics, 10);
+    }
+
+    function isValidSearchHistory(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.query is string && data.query.size() >= 1 && data.query.size() <= 120 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40;
+    }
+
+    function isValidAiSavedResource(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 80 &&
+        data.promptText is string && data.promptText.size() >= 1 && data.promptText.size() <= 500 &&
+        data.responseText is string && data.responseText.size() >= 1 && data.responseText.size() <= 8000 &&
+        data.language in ['EN', 'HI', 'BILINGUAL'];
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'selectedClass', 'selectedBoard',
+                         'dailyGoalMinutes', 'dailyGoalQuestions', 'minutesStudiedToday',
+                         'questionsSolvedToday', 'streakDays', 'preferredLanguage',
+                         'darkThemePreferred', 'dashboardSections', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'selectedClass', 'selectedBoard',
+                         'dailyGoalMinutes', 'dailyGoalQuestions', 'minutesStudiedToday',
+                         'questionsSolvedToday', 'streakDays', 'preferredLanguage',
+                         'darkThemePreferred', 'dashboardSections',
+                         'lastStudiedSubjectId', 'lastStudiedChapterTitle',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserStudyProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserStudyProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'selectedClass', 'selectedBoard',
+                         'dailyGoalMinutes', 'dailyGoalQuestions', 'minutesStudiedToday',
+                         'questionsSolvedToday', 'streakDays', 'preferredLanguage',
+                         'darkThemePreferred', 'dashboardSections',
+                         'lastStudiedSubjectId', 'lastStudiedChapterTitle', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /custom_materials/{materialId} {
+        allow get: if isOwner(userId) && isValidId(materialId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(materialId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'board', 'classLevel', 'subjectName', 'chapterTitle',
+                           'topicTitle', 'materialType', 'title', 'hindiTitle', 'content',
+                           'sourceLabel', 'bookmarked', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'board', 'classLevel', 'subjectName', 'chapterTitle',
+                           'topicTitle', 'materialType', 'title', 'hindiTitle', 'content',
+                           'sourceLabel', 'bookmarked', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidCustomMaterial(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(materialId) &&
+                         isValidCustomMaterial(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'board', 'classLevel', 'subjectName', 'chapterTitle',
+                           'topicTitle', 'materialType', 'title', 'hindiTitle', 'content',
+                           'sourceLabel', 'bookmarked', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(materialId);
+      }
+
+      match /practice_reports/{reportId} {
+        allow get: if isOwner(userId) && isValidId(reportId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(reportId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'subjectName', 'chapterTitle', 'mode', 'difficulty',
+                           'questionType', 'totalQuestions', 'correctCount', 'accuracyPercent',
+                           'durationSeconds', 'weakTopics', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'subjectName', 'chapterTitle', 'mode', 'difficulty',
+                           'questionType', 'totalQuestions', 'correctCount', 'accuracyPercent',
+                           'durationSeconds', 'weakTopics', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidPracticeReport(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(reportId);
+      }
+
+      match /search_history/{historyId} {
+        allow get: if isOwner(userId) && isValidId(historyId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(historyId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'query', 'category', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'query', 'category', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidSearchHistory(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(historyId) &&
+                         isValidSearchHistory(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['query', 'category', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(historyId);
+      }
+
+      match /ai_notes/{noteId} {
+        allow get: if isOwner(userId) && isValidId(noteId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(noteId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'subjectName', 'promptText',
+                           'responseText', 'language', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'subjectName', 'promptText',
+                           'responseText', 'language', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidAiSavedResource(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(noteId) &&
+                         isValidAiSavedResource(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'subjectName', 'responseText', 'language', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(noteId);
+      }
+    }
+  }
+}
